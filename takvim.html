@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sınav Takip Modülü</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=JetBrains+Mono:wght@400;700&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --bg: #050505;
+      --text-main: #f0f0f0;
+      --text-muted: #525252;
+      --accent: #ccff00;
+      /* Asit Yeşili */
+      --border: #262626;
+      --danger: #ff3333;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      font-family: 'JetBrains Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Arkaplan Gren Etkisi (Noise) */
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+      opacity: 0.04;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    header {
+      padding: 2rem;
+      border-bottom: 2px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sys-clock {
+      font-size: 1.2rem;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* Odak Paneli (Sonraki Sınav) */
+    #focus-panel {
+      padding: 4rem 2rem;
+      border-bottom: 2px solid var(--border);
+      background: radial-gradient(circle at 10% 50%, rgba(204, 255, 0, 0.03) 0%, transparent 50%);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .label-next {
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .label-next::before {
+      content: '';
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      background-color: var(--accent);
+      border-radius: 50%;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(204, 255, 0, 0.7);
+      }
+
+      70% {
+        box-shadow: 0 0 0 10px rgba(204, 255, 0, 0);
+      }
+
+      100% {
+        box-shadow: 0 0 0 0 rgba(204, 255, 0, 0);
+      }
+    }
+
+    #next-exam-title {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: clamp(3rem, 6vw, 6rem);
+      line-height: 1;
+      text-transform: uppercase;
+      font-weight: 800;
+      word-wrap: break-word;
+    }
+
+    #next-exam-details {
+      display: flex;
+      gap: 2rem;
+      font-size: 1.5rem;
+      color: var(--text-muted);
+      margin-top: 1rem;
+    }
+
+    .detail-item span {
+      color: var(--text-main);
+    }
+
+    /* Liste Görünümü */
+    #schedule-container {
+      padding: 2rem;
+      flex-grow: 1;
+    }
+
+    .list-header {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: 2rem;
+      margin-bottom: 2rem;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .exam-row {
+      display: grid;
+      grid-template-columns: 150px 1fr 200px 150px;
+      gap: 1rem;
+      padding: 1.5rem 0;
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+      transition: background-color 0.2s ease;
+    }
+
+    .exam-row:hover {
+      background-color: rgba(255, 255, 255, 0.02);
+    }
+
+    .row-date {
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .row-title {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .row-room {
+      color: var(--text-muted);
+    }
+
+    .row-status {
+      text-align: right;
+      font-weight: 700;
+    }
+
+    /* Statüler */
+    .status-passed {
+      opacity: 0.3;
+    }
+
+    .status-passed .row-title {
+      text-decoration: line-through;
+    }
+
+    .status-passed .row-status {
+      color: var(--text-muted);
+    }
+
+    .status-active .row-status {
+      color: var(--accent);
+    }
+
+    .status-future .row-status {
+      color: var(--text-main);
+    }
+
+    @media (max-width: 900px) {
+      .exam-row {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+      }
+
+      .row-status {
+        text-align: left;
+        margin-top: 0.5rem;
+      }
+
+      #next-exam-details {
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div>SINAV_PROTOKOLÜ // V1.0</div>
+    <div class="sys-clock" id="sys-clock">00:00:00</div>
+  </header>
+
+  <section id="focus-panel">
+    <div class="label-next">Sonraki Sınav</div>
+    <div id="next-exam-title">VERİ BEKLENİYOR...</div>
+    <div id="next-exam-details">
+      <div class="detail-item">Zaman: <span id="next-exam-time">--</span></div>
+      <div class="detail-item">Konum: <span id="next-exam-room">--</span></div>
+      <div class="detail-item">Geri Sayım: <span id="next-exam-countdown" style="color: var(--accent);">--</span></div>
+    </div>
+  </section>
+
+  <section id="schedule-container">
+    <div class="list-header">Tüm Takvim</div>
+    <div id="exam-list">
+    </div>
+  </section>
+
+  <script>
+    const EXAM_DURATION_MINUTES = 90; // Sınavın bitti kabul edilmesi için başlangıçtan itibaren geçecek süre
+
+    const exams = [
+      { id: 1, title: "DİFERANSİYEL DENKLEMLER", room: "EZ004 / E106", date: new Date("2026-06-02T09:00:00") },
+      { id: 2, title: "BİLGİSAYAR AĞLARI", room: "EZ003 - EZ004 - E106", date: new Date("2026-06-02T11:00:00") },
+      { id: 3, title: "5i Dersleri", room: "Belirtilmedi", date: new Date("2026-06-02T15:00:00") },
+      { id: 4, title: "ALAN DIŞI DERSLER", room: "Belirtilmedi", date: new Date("2026-06-03T10:00:00") },
+      { id: 5, title: "YAPAY ZEKA", room: "EZ004 - E106", date: new Date("2026-06-03T15:00:00") },
+      { id: 6, title: "İŞ SAĞLIĞI VE GÜVENLİĞİ II", room: "EZ003 - EZ004", date: new Date("2026-06-04T10:00:00") },
+      { id: 7, title: "MOBİL UY. / BİYOİNFORMATİK", room: "EZ003 / EZ004", date: new Date("2026-06-04T15:00:00") },
+      { id: 8, title: "ALGORİTMA ANALİZİ VE TASARIMI", room: "EZ003 - EZ004", date: new Date("2026-06-08T15:00:00") },
+      { id: 9, title: "VERİ İLETİŞİMİ", room: "Belirtilmedi", date: new Date("2026-06-10T13:00:00") }
+    ];
+
+    function formatDate(date) {
+      const options = { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' };
+      return date.toLocaleDateString('tr-TR', options);
+    }
+
+    function getTimeDifference(targetDate, nowDate) {
+      const diff = targetDate - nowDate;
+      if (diff <= 0) return "00:00:00";
+
+      const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const m = Math.floor((diff / 1000 / 60) % 60);
+      const s = Math.floor((diff / 1000) % 60);
+
+      if (d > 0) return `${d}g ${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+      return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    }
+
+    function updateSystem() {
+      const now = new Date();
+
+      // Saat Güncelleme
+      document.getElementById('sys-clock').innerText = now.toLocaleTimeString('tr-TR');
+
+      // Sınav Durumlarını Hesaplama
+      let nextExam = null;
+      let allExamsFinished = true;
+
+      const listContainer = document.getElementById('exam-list');
+      listContainer.innerHTML = '';
+
+      exams.forEach(exam => {
+        const examEndTime = new Date(exam.date.getTime() + EXAM_DURATION_MINUTES * 60000);
+        let status = "BEKLİYOR";
+        let rowClass = "status-future";
+
+        if (now > examEndTime) {
+          status = "GEÇTİ";
+          rowClass = "status-passed";
+        } else if (now >= exam.date && now <= examEndTime) {
+          status = "AKTİF / DEVAM EDİYOR";
+          rowClass = "status-active";
+          allExamsFinished = false;
+          if (!nextExam) nextExam = exam; // Şu anki sınavı da ana ekranda tut
+        } else {
+          allExamsFinished = false;
+          if (!nextExam) nextExam = exam;
+        }
+
+        // Listeyi Oluşturma
+        const row = document.createElement('div');
+        row.className = `exam-row ${rowClass}`;
+        row.innerHTML = `
+                    <div class="row-date">${formatDate(exam.date)}</div>
+                    <div class="row-title">${exam.title}</div>
+                    <div class="row-room">${exam.room}</div>
+                    <div class="row-status">${status}</div>
+                `;
+        listContainer.appendChild(row);
+      });
+
+      // Odak Paneli Güncelleme
+      const titleEl = document.getElementById('next-exam-title');
+      const timeEl = document.getElementById('next-exam-time');
+      const roomEl = document.getElementById('next-exam-room');
+      const countdownEl = document.getElementById('next-exam-countdown');
+
+      if (allExamsFinished) {
+        titleEl.innerText = "TÜM SINAVLAR TAMAMLANDI";
+        titleEl.style.color = "var(--text-muted)";
+        timeEl.innerText = "-";
+        roomEl.innerText = "-";
+        countdownEl.innerText = "GÖREV BAŞARILI";
+      } else if (nextExam) {
+        titleEl.innerText = nextExam.title;
+        timeEl.innerText = formatDate(nextExam.date);
+        roomEl.innerText = nextExam.room;
+
+        if (now >= nextExam.date) {
+          countdownEl.innerText = "SINAV ANINDA";
+          countdownEl.style.color = "var(--danger)";
+        } else {
+          countdownEl.innerText = getTimeDifference(nextExam.date, now);
+        }
+      }
+    }
+
+    // Döngüyü Başlat
+    updateSystem();
+    setInterval(updateSystem, 1000);
+  </script>
+</body>
+
+</html>
